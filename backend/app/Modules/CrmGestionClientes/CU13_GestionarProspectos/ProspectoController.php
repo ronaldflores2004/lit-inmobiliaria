@@ -7,10 +7,13 @@ use App\Models\Cliente;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Modules\CrmGestionClientes\Compartido\AccesoAProspecto;
+use App\Modules\CrmGestionClientes\CU33_PuntajeProspectos\CalculadorDePuntaje;
+use App\Modules\CrmGestionClientes\CU33_PuntajeProspectos\PuntajeDeProspecto;
 use App\Services\BitacoraService;
 use App\Support\ParametrosConsulta;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -36,9 +39,10 @@ class ProspectoController extends Controller
         $estado = ParametrosConsulta::opcion($request, 'estado', array_keys(Cliente::ESTADOS));
         $actividad = ParametrosConsulta::opcion($request, 'actividad', array_keys(Cliente::ESTADOS_CLIENTE));
         $agente = ParametrosConsulta::texto($request, 'agente');
+        $nivel = ParametrosConsulta::opcion($request, 'nivel', array_keys(CalculadorDePuntaje::NIVELES)); // CU33
+        $orden = ParametrosConsulta::opcion($request, 'orden', ['puntaje']);                              // CU33
 
-        $prospectos = Cliente::with('agente')
-            ->withCount('intereses')
+        $consulta = PuntajeDeProspecto::consulta(Cliente::with('agente'))
             ->when(! $esAdmin, fn ($c) => $c->where('idusuario', $usuario->idusuario))
             ->when($busqueda !== '', function ($c) use ($busqueda) {
                 $c->where(function ($donde) use ($busqueda) {
@@ -51,12 +55,14 @@ class ProspectoController extends Controller
             ->when($actividad !== null, fn ($c) => $c->where('estado', $actividad))
             ->when($esAdmin && $agente === 'sin', fn ($c) => $c->whereNull('idusuario'))
             ->when($esAdmin && ParametrosConsulta::entero($request, 'agente') !== null, fn ($c) => $c->where('idusuario', ParametrosConsulta::entero($request, 'agente')))
-            ->orderByDesc('idcliente')
-            ->paginate(10)
-            ->withQueryString();
+            ->orderByDesc('idcliente');
+
+        [$prospectos, $puntajes] = $this->paginarConPuntaje($request, $consulta, $nivel, $orden);
 
         return view('crmgestionclientes::CU13_GestionarProspectos.index', [
             'prospectos' => $prospectos,
+            'puntajes' => $puntajes,
+            'niveles' => CalculadorDePuntaje::NIVELES,
             'busqueda' => $busqueda,
             'estados' => Cliente::ESTADOS,
             'estadosCliente' => Cliente::ESTADOS_CLIENTE,
@@ -71,6 +77,7 @@ class ProspectoController extends Controller
 
         return view('crmgestionclientes::CU13_GestionarProspectos.detalle', [
             'cliente' => $cliente->load(['agente', 'intereses.propiedad', 'inquilino']),
+            'puntaje' => PuntajeDeProspecto::desde(PuntajeDeProspecto::cargar($cliente)), // CU33
             'ultimoContacto' => $cliente->seguimientos()->orderByDesc('fechacontacto')->orderByDesc('idseguimiento')->first(),
             'proximoContacto' => $cliente->seguimientos()->whereDate('proximocontacto', '>=', today())->min('proximocontacto'),
             'estados' => Cliente::ESTADOS,
@@ -78,6 +85,44 @@ class ProspectoController extends Controller
             'agentes' => $request->user()->tieneRol(Rol::ADMINISTRADOR) ? $this->agentes() : [],
             'esAdmin' => $request->user()->tieneRol(Rol::ADMINISTRADOR),
         ]);
+    }
+
+    /**
+     * CU33: el puntaje se calcula con reglas de negocio (no está en la base), así que para ordenar o filtrar por él se
+     * traen los prospectos que cumplen los demás filtros, se puntúan y se pagina el resultado. Sin orden ni nivel se
+     * pagina normal en la base y solo se puntúan los 10 de la página.
+     *
+     * @return array{0: \Illuminate\Contracts\Pagination\LengthAwarePaginator, 1: array<int, array>}
+     */
+    private function paginarConPuntaje(Request $request, $consulta, ?string $nivel, ?string $orden): array
+    {
+        if ($nivel === null && $orden === null) {
+            $pagina = $consulta->paginate(10)->withQueryString();
+
+            return [$pagina, $pagina->getCollection()->mapWithKeys(fn (Cliente $c) => [$c->idcliente => PuntajeDeProspecto::desde($c)])->all()];
+        }
+
+        $puntajes = [];
+        $todos = $consulta->get()->each(function (Cliente $c) use (&$puntajes) {
+            $puntajes[$c->idcliente] = PuntajeDeProspecto::desde($c);
+        });
+
+        if ($nivel !== null) {
+            $todos = $todos->filter(fn (Cliente $c) => $puntajes[$c->idcliente]['clave'] === $nivel);
+        }
+
+        if ($orden === 'puntaje') {
+            // Los que no tienen puntaje (cerrados, descartados, inactivos) quedan al final.
+            $todos = $todos->sortByDesc(fn (Cliente $c) => $puntajes[$c->idcliente]['puntaje'] ?? -1);
+        }
+
+        $pagina = LengthAwarePaginator::resolveCurrentPage();
+        $paginador = new LengthAwarePaginator($todos->forPage($pagina, 10)->values(), $todos->count(), 10, $pagina, [
+            'path' => $request->url(),
+            'query' => $request->query(),
+        ]);
+
+        return [$paginador, $puntajes];
     }
 
     public function actualizarSeguimiento(Request $request, Cliente $cliente): RedirectResponse

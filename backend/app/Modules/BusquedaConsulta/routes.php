@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\BusquedaConsulta\CU11_VerDetallePropiedad\VerDetallePropiedadController;
+use App\Modules\BusquedaConsulta\CU32_BusquedaInteligente\BusquedaInteligenteController;
 use App\Modules\BusquedaConsulta\CU9_BuscarPropiedades\BuscarPropiedadesController;
 use Illuminate\Support\Facades\Route;
 
@@ -9,6 +10,11 @@ use Illuminate\Support\Facades\Route;
 
 // CU9: Buscar propiedades (con los filtros del CU10 sobre la misma pantalla)
 Route::get('/catalogo', [BuscarPropiedadesController::class, 'index'])->name('catalogo.index');
+
+// CU32: Búsqueda inteligente en lenguaje natural (extiende CU9/CU10). Pública; máximo 10 por minuto por conexión (consume cuota de la IA).
+Route::post('/catalogo/busqueda-inteligente', [BusquedaInteligenteController::class, 'buscar'])
+    ->middleware('throttle:10,1')
+    ->name('catalogo.inteligente');
 
 // CU11: Ver detalle de propiedad (el "Me interesa" de la ficha es el CU12, paquete CRM)
 Route::get('/catalogo/{propiedad}', [VerDetallePropiedadController::class, 'mostrar'])

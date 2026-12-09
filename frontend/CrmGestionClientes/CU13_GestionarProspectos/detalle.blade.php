@@ -32,6 +32,35 @@
     </div>
 </div>
 
+{{-- CU33: puntaje del prospecto (reglas de negocio visibles, sin IA) --}}
+@php($coloresNivel = ['caliente' => 'danger', 'tibio' => 'warning', 'frio' => 'info'])
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h5 mb-0">Puntaje del prospecto <span class="cu-etiqueta">(CU33)</span></h2>
+            @if ($puntaje['puntuado'])
+                <span class="badge text-bg-{{ $coloresNivel[$puntaje['clave']] }} fs-6">{{ $puntaje['nivel'] }} &middot; {{ $puntaje['puntaje'] }}/100</span>
+            @endif
+        </div>
+        @if ($puntaje['puntuado'])
+            <div class="progress mb-3" role="progressbar" aria-label="Puntaje" aria-valuenow="{{ $puntaje['puntaje'] }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar bg-{{ $coloresNivel[$puntaje['clave']] }}" style="width: {{ $puntaje['puntaje'] }}%"></div>
+            </div>
+            @if ($puntaje['razones'])
+                <ul class="list-unstyled small mb-0">
+                    @foreach ($puntaje['razones'] as [$puntos, $texto])
+                        <li><span class="badge text-bg-light border">+{{ $puntos }}</span> {{ $texto }}</li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="small text-muted mb-0">Todavía no hay actividad que sume puntos: registra un contacto o una visita.</p>
+            @endif
+        @else
+            <p class="small text-muted mb-0">Este prospecto está cerrado, descartado o inactivo, por eso no tiene puntaje.</p>
+        @endif
+    </div>
+</div>
+
 <div class="row g-4">
     <div class="col-lg-5">
         <div class="card shadow-sm mb-4">

@@ -24,6 +24,14 @@ class ServicioGemini implements ServicioDeIa
         return is_array($datos) ? $datos : null;
     }
 
+    public function interpretarConInstruccion(string $instruccion, string $frase): ?array
+    {
+        $texto = $this->generar($instruccion, $frase, true);
+        $datos = $texto === null ? null : json_decode($texto, true);
+
+        return is_array($datos) ? $datos : null;
+    }
+
     public function resumir(array $datosAgregados): ?string
     {
         $instruccion = 'Eres un analista de una inmobiliaria. Redacta en español, en un solo párrafo de máximo 3 frases, un resumen '

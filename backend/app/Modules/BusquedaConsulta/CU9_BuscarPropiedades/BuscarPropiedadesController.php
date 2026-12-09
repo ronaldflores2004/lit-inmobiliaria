@@ -8,6 +8,7 @@ use App\Models\Propiedad;
 use App\Models\Ubicacion;
 use App\Modules\BusquedaConsulta\Compartido\BuscadorPropiedades;
 use App\Modules\BusquedaConsulta\CU10_FiltrarPropiedades\FiltrarPropiedadesRequest;
+use App\Modules\ReportesAdministracion\CU20_GenerarReportes\ServicioDeIa;
 use Illuminate\View\View;
 
 /**
@@ -36,6 +37,7 @@ class BuscarPropiedadesController extends Controller
             'propiedades' => $consulta->orderByDesc('idpropiedad')->paginate(9)->withQueryString(),
             'busqueda' => $busqueda,
             'filtros' => $filtros,
+            'iaDisponible' => app(ServicioDeIa::class)->disponible(), // CU32: la caja de búsqueda inteligente solo se muestra con IA configurada
             'categorias' => Categoria::orderBy('nombre')->pluck('nombre', 'idcategoria'),
             'zonas' => Ubicacion::whereHas('propiedades', fn ($p) => $p->disponibles())
                 ->whereNotNull('zona')->distinct()->orderBy('zona')->pluck('zona'),

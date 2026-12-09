@@ -22,4 +22,10 @@ interface ServicioDeIa
 
     /** Redacta un resumen breve a partir de cifras agregadas. Devuelve null si no se pudo. */
     public function resumir(array $datosAgregados): ?string;
+
+    /**
+     * Pide a la IA un objeto JSON siguiendo una instrucción fija (la usa la búsqueda inteligente del catálogo, CU32).
+     * Recibe solo la instrucción y la frase de la persona. Devuelve null si el servicio no responde o no contesta JSON.
+     */
+    public function interpretarConInstruccion(string $instruccion, string $frase): ?array;
 }

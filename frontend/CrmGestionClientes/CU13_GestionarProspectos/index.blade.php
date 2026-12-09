@@ -4,6 +4,7 @@
 
 @section('contenido')
 @php($colores = ['NUEVO' => 'primary', 'CONTACTADO' => 'info', 'EN_NEGOCIACION' => 'warning', 'CERRADO' => 'success', 'DESCARTADO' => 'secondary'])
+@php($coloresNivel = ['caliente' => 'danger', 'tibio' => 'warning', 'frio' => 'info'])
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h3 mb-0">Prospectos CRM <span class="cu-etiqueta">(CU13)</span></h1>
@@ -43,6 +44,21 @@
             </select>
         </div>
     @endif
+    {{-- CU33: filtro por nivel y orden por puntaje --}}
+    <div class="col-md-3">
+        <select name="nivel" class="form-select">
+            <option value="">Todos los niveles</option>
+            @foreach ($niveles as $clave => $texto)
+                <option value="{{ $clave }}" @selected(request('nivel') === $clave)>{{ $texto }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="orden" class="form-select">
+            <option value="">Más recientes primero</option>
+            <option value="puntaje" @selected(request('orden') === 'puntaje')>Mayor puntaje primero</option>
+        </select>
+    </div>
     <div class="col-md-2">
         <button type="submit" class="btn btn-outline-secondary w-100">Filtrar</button>
     </div>
@@ -57,6 +73,7 @@
                     <th>Contacto</th>
                     <th>Tipo</th>
                     <th>Intereses</th>
+                    <th>Puntaje <span class="cu-etiqueta">(CU33)</span></th>
                     <th>Seguimiento</th>
                     <th>Estado</th>
                     @if ($esAdmin) <th>Agente</th> @endif
@@ -73,6 +90,15 @@
                         </td>
                         <td>{{ $c->tipocliente }}</td>
                         <td>{{ $c->intereses_count }}</td>
+                        <td>
+                            @php($pt = $puntajes[$c->idcliente] ?? null)
+                            @if ($pt && $pt['puntuado'])
+                                <span class="badge text-bg-{{ $coloresNivel[$pt['clave']] }}"
+                                      title="{{ collect($pt['razones'])->map(fn ($r) => '+' . $r[0] . ' ' . $r[1])->implode(' · ') }}">{{ $pt['nivel'] }} &middot; {{ $pt['puntaje'] }}</span>
+                            @else
+                                <span class="text-muted" title="Los prospectos cerrados, descartados o inactivos no tienen puntaje">&mdash;</span>
+                            @endif
+                        </td>
                         <td><span class="badge text-bg-{{ $colores[$c->estadoseguimiento] ?? 'secondary' }}">{{ $c->estado_etiqueta }}</span></td>
                         <td><span class="badge text-bg-{{ $c->estado === 'activo' ? 'success' : 'secondary' }}">{{ $estadosCliente[$c->estado] ?? $c->estado }}</span></td>
                         @if ($esAdmin)
@@ -83,7 +109,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $esAdmin ? 8 : 7 }}" class="text-center text-muted py-4">No hay prospectos para mostrar.</td></tr>
+                    <tr><td colspan="{{ $esAdmin ? 9 : 8 }}" class="text-center text-muted py-4">No hay prospectos para mostrar.</td></tr>
                 @endforelse
             </tbody>
         </table>

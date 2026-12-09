@@ -16,6 +16,15 @@
     </div>
 @endif
 
+@if (session('aviso_ia'))
+    <div class="alert alert-warning">{{ session('aviso_ia') }}</div>
+@endif
+
+{{-- CU32: búsqueda inteligente (opcional). Solo aparece si el servicio de IA está configurado. --}}
+@if ($iaDisponible)
+    @include('busquedaconsulta::CU32_BusquedaInteligente.caja')
+@endif
+
 {{-- CU9: búsqueda por palabra clave (el código LIT-0007 también funciona, aunque no se muestra aquí) · CU10: filtros avanzados --}}
 <form method="GET" action="{{ route('catalogo.index') }}" class="card card-body shadow-sm mb-4" novalidate>
     <div class="row g-2 mb-3">
