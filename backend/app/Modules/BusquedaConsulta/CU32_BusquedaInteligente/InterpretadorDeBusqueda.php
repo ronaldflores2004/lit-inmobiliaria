@@ -27,12 +27,12 @@ class InterpretadorDeBusqueda
     public static function instruccion(array $categorias): string
     {
         return "Eres un intérprete de búsquedas de propiedades de una inmobiliaria de Santa Cruz de la Sierra (Bolivia). "
-            . "Responde SOLO un objeto JSON con las claves: tipo, categoria, precio_min, precio_max, sector, zona, "
+            . "Responde SOLO un objeto JSON con las claves: tipo, categoria, precio_min, precio_max, lugar, "
             . "superficie_min, superficie_max, habitaciones, banos. Usa null en lo que la persona no pida; no inventes valores.\n"
             . "- tipo debe ser uno de: " . implode(', ', Propiedad::TIPOS) . ".\n"
             . "- categoria debe ser una de: " . implode(', ', $categorias) . ".\n"
-            . "- sector debe ser uno de: " . implode(', ', Propiedad::SECTORES) . ". Si la persona nombra un lugar que está en esa lista, "
-            . "ponlo en sector; si nombra otro barrio o zona, ponlo en zona (texto corto).\n"
+            . "- lugar es el barrio, zona o sector que la persona nombra (texto corto, solo el nombre del lugar). Algunos conocidos: "
+            . implode(', ', Propiedad::SECTORES) . "; escríbelo como la persona lo dijo si no está en esa lista.\n"
             . "- Los precios son en dólares (USD) y numéricos: \"150 mil\" es 150000. Si la persona habla de bolivianos (Bs), deja los precios en null. "
             . "\"hasta\", \"máximo\" o \"menos de\" es precio_max; \"desde\", \"mínimo\" o \"más de\" es precio_min.\n"
             . "- superficie en metros cuadrados (numérica). habitaciones y baños son números enteros (la cantidad mínima que pide).\n"
@@ -74,8 +74,9 @@ class InterpretadorDeBusqueda
         $filtros = [
             'tipo' => $this->tipo($propuesta['tipo'] ?? null),
             'categoria' => $this->categoria($propuesta['categoria'] ?? null, $categorias),
-            'sector' => $this->sector($propuesta['sector'] ?? null),
-            'zona' => $this->zona($propuesta['zona'] ?? null),
+            // El lugar se busca como palabra clave (CU9): coincide con la zona, el sector, el título o la dirección, porque no todas
+            // las propiedades tienen el sector registrado.
+            'q' => $this->lugar($propuesta['lugar'] ?? $propuesta['sector'] ?? $propuesta['zona'] ?? null),
             'habitaciones' => $this->entero($propuesta['habitaciones'] ?? null),
             'banos' => $this->entero($propuesta['banos'] ?? null),
         ];
@@ -89,11 +90,6 @@ class InterpretadorDeBusqueda
     private function tipo(mixed $valor): ?string
     {
         return $this->coincidencia($valor, Propiedad::TIPOS);
-    }
-
-    private function sector(mixed $valor): ?string
-    {
-        return $this->coincidencia($valor, Propiedad::SECTORES);
     }
 
     /** Devuelve el elemento de la lista que coincide sin importar mayúsculas ni tildes (o null). */
@@ -121,16 +117,25 @@ class InterpretadorDeBusqueda
         return $nombre === null ? null : (int) array_search($nombre, $categorias, true);
     }
 
-    /** Zona libre: solo texto corto y limpio (se usa con LIKE y parámetros, nunca se arma SQL con ella). */
-    private function zona(mixed $valor): ?string
+    /**
+     * Lugar: si es un sector conocido se usa su nombre oficial (con tildes); si no, texto corto y limpio. Se usa con LIKE y
+     * parámetros, nunca se arma SQL con él.
+     */
+    private function lugar(mixed $valor): ?string
     {
         if (! is_string($valor)) {
             return null;
         }
 
-        $zona = trim(preg_replace('/[^\p{L}\p{N}\s.\-º]/u', '', $valor));
+        $conocido = $this->coincidencia($valor, Propiedad::SECTORES);
 
-        return $zona !== '' && mb_strlen($zona) <= 100 ? $zona : null;
+        if ($conocido !== null) {
+            return $conocido;
+        }
+
+        $lugar = trim(preg_replace('/\s+/u', ' ', preg_replace('/[^\p{L}\p{N}\s.\-º]/u', '', $valor)));
+
+        return $lugar !== '' && mb_strlen($lugar) <= 100 ? $lugar : null;
     }
 
     private function entero(mixed $valor): ?int

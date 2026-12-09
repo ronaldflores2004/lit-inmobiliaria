@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\BusquedaConsulta\CU32_BusquedaInteligente\InterpretadorDeBusqueda;
+use App\Models\Ubicacion;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -30,6 +31,12 @@ class CU32_BusquedaInteligenteTest extends SistemaTestCase
         ]));
     }
 
+    /** Id de una ubicación con la zona dada (el helper propiedad() usa siempre la zona Equipetrol). */
+    private function zona(string $nombre): int
+    {
+        return Ubicacion::create(['ciudad' => 'Santa Cruz de la Sierra', 'zona' => $nombre, 'direccion' => 'Calle 5', 'latitud' => self::LAT_DENTRO, 'longitud' => self::LNG_DENTRO])->idubicacion;
+    }
+
     private function buscar(string $frase = 'casa en Equipetrol')
     {
         return $this->post(route('catalogo.inteligente'), ['frase' => $frase]);
@@ -42,16 +49,16 @@ class CU32_BusquedaInteligenteTest extends SistemaTestCase
         $this->propiedad(['titulo' => 'Casa que coincide', 'idcategoria' => $casa->idcategoria, 'tipopropiedad' => 'Venta', 'precio' => 120000, 'habitaciones' => 3, 'sector' => 'Equipetrol']);
         $this->propiedad(['titulo' => 'Casa muy cara', 'idcategoria' => $casa->idcategoria, 'tipopropiedad' => 'Venta', 'precio' => 400000, 'habitaciones' => 3, 'sector' => 'Equipetrol']);
         $this->propiedad(['titulo' => 'Depto equivocado', 'idcategoria' => $depto->idcategoria, 'tipopropiedad' => 'Venta', 'precio' => 100000, 'habitaciones' => 3, 'sector' => 'Equipetrol']);
-        $this->propiedad(['titulo' => 'Casa en otro sector', 'idcategoria' => $casa->idcategoria, 'tipopropiedad' => 'Venta', 'precio' => 100000, 'habitaciones' => 3, 'sector' => 'Urbarí']);
+        $this->propiedad(['titulo' => 'Casa en otro sector', 'idcategoria' => $casa->idcategoria, 'tipopropiedad' => 'Venta', 'precio' => 100000, 'habitaciones' => 3, 'sector' => 'Urbarí', 'idubicacion' => $this->zona('Urbarí')]);
 
-        $this->iaFalsa(['tipo' => 'Venta', 'categoria' => 'Casa', 'precio_max' => 150000, 'sector' => 'Equipetrol', 'habitaciones' => 3]);
+        $this->iaFalsa(['tipo' => 'Venta', 'categoria' => 'Casa', 'precio_max' => 150000, 'lugar' => 'Equipetrol', 'habitaciones' => 3]);
 
         $respuesta = $this->buscar('casa de 3 habitaciones en Equipetrol, máximo 150 mil dólares');
 
         $respuesta->assertRedirect(route('catalogo.index', [
             'tipo' => 'Venta',
             'categoria' => $casa->idcategoria,
-            'sector' => 'Equipetrol',
+            'q' => 'Equipetrol',
             'habitaciones' => 3,
             'precio_max' => 150000.0,
         ]));
@@ -61,7 +68,7 @@ class CU32_BusquedaInteligenteTest extends SistemaTestCase
             ->assertDontSee('Casa muy cara')
             ->assertDontSee('Depto equivocado')
             ->assertDontSee('Casa en otro sector')
-            ->assertSee('Sector: Equipetrol');
+            ->assertSee('Búsqueda: Equipetrol');
     }
 
     public function test_la_ia_recibe_la_frase_y_las_listas_pero_no_datos_de_la_base(): void
@@ -85,7 +92,7 @@ class CU32_BusquedaInteligenteTest extends SistemaTestCase
     public function test_descarta_los_valores_inventados_por_la_ia(): void
     {
         $this->categoria('Casa');
-        $this->iaFalsa(['tipo' => 'Permuta', 'categoria' => 'Castillo', 'sector' => 'Narnia', 'habitaciones' => -2, 'precio_max' => 'mucho']);
+        $this->iaFalsa(['tipo' => 'Permuta', 'categoria' => 'Castillo', 'habitaciones' => -2, 'precio_max' => 'mucho']);
 
         $this->buscar('un castillo')
             ->assertRedirect(route('catalogo.index'))
@@ -94,16 +101,32 @@ class CU32_BusquedaInteligenteTest extends SistemaTestCase
 
     public function test_se_queda_solo_con_lo_valido_de_la_propuesta(): void
     {
-        $this->iaFalsa(['tipo' => 'Alquiler', 'categoria' => 'Castillo', 'sector' => 'Narnia']);
+        $this->iaFalsa(['tipo' => 'Alquiler', 'categoria' => 'Castillo']);
 
         $this->buscar('alquiler de un castillo')->assertRedirect(route('catalogo.index', ['tipo' => 'Alquiler']));
     }
 
     public function test_reconoce_tipo_y_sector_sin_importar_tildes_ni_mayusculas(): void
     {
-        $this->iaFalsa(['tipo' => 'anticretico', 'sector' => 'urbari']);
+        $this->iaFalsa(['tipo' => 'anticretico', 'lugar' => 'urbari']);
 
-        $this->buscar('anticretico en urbari')->assertRedirect(route('catalogo.index', ['tipo' => 'Anticrético', 'sector' => 'Urbarí']));
+        $this->buscar('anticretico en urbari')->assertRedirect(route('catalogo.index', ['tipo' => 'Anticrético', 'q' => 'Urbarí']));
+    }
+
+    public function test_encuentra_propiedades_que_tienen_el_lugar_en_la_zona_aunque_no_tengan_sector(): void
+    {
+        $this->propiedad(['titulo' => 'Solo con zona', 'sector' => null]); // su zona es Equipetrol y no tiene sector
+        $this->propiedad(['titulo' => 'En otro lado', 'sector' => 'Urbarí', 'idubicacion' => $this->zona('Urbarí')]);
+        $this->iaFalsa(['lugar' => 'Equipetrol']);
+
+        $this->followRedirects($this->buscar('algo en Equipetrol'))->assertSee('Solo con zona')->assertDontSee('En otro lado');
+    }
+
+    public function test_limpia_el_lugar_de_caracteres_raros(): void
+    {
+        $this->iaFalsa(['lugar' => "Plan 3000'; DROP TABLE propiedad;--"]);
+
+        $this->buscar('plan 3000')->assertRedirect(route('catalogo.index', ['q' => 'Plan 3000 DROP TABLE propiedad--']));
     }
 
     public function test_descarta_un_rango_incoherente(): void
