@@ -22,4 +22,4 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction --no-script
 ENV PHP_CLI_SERVER_WORKERS=4
 
 # Al arrancar: migra, carga los datos compartidos solo si la base está vacía y enciende el servidor.
-CMD ["sh", "-c", "mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache public/uploads && php artisan package:discover --ansi && php artisan migrate --force && php artisan db:seed --force && php artisan config:cache && exec php artisan serve --host=0.0.0.0 --port=${PORT:-8080} --no-reload"]
+CMD ["sh", "-c", "mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache public/uploads && cp -rn database/datos/uploads/. public/uploads/ && php artisan package:discover --ansi && php artisan migrate --force && php artisan db:seed --force && php artisan config:cache && exec php artisan serve --host=0.0.0.0 --port=${PORT:-8080} --no-reload"]
