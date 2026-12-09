@@ -429,7 +429,7 @@ Las pruebas automáticas (`php artisan test`) **nunca** llaman a Stripe: usan un
 | Variable | Para qué sirve |
 |---|---|
 | `GEMINI_API_KEY` | Llave de Google Gemini. Sin ella no aparece el dictado ni «Interpretar con IA» |
-| `IA_MODELO` | Opcional. Por defecto `gemini-flash-lite-latest` |
+| `IA_MODELO` | Opcional. Por defecto `gemini-2.5-flash-lite` |
 
 Las pruebas automáticas **nunca** llaman a Gemini (usan respuestas simuladas).
 
