@@ -38,7 +38,7 @@ class RecomendadorDePropiedades
         $candidatas = Propiedad::disponibles()
             ->whereNotIn('idpropiedad', $propiedades->pluck('idpropiedad')->all())
             ->whereIn('tipopropiedad', $perfil['tipos'])
-            ->with(['categoria', 'ubicacion', 'imagenPrincipal'])
+            ->with(['categoria', 'ubicacion'])
             ->orderByDesc('idpropiedad')
             ->limit(self::CANDIDATAS)
             ->get();
