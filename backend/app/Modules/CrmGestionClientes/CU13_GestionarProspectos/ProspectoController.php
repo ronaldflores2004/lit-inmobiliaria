@@ -9,6 +9,7 @@ use App\Models\Usuario;
 use App\Modules\CrmGestionClientes\Compartido\AccesoAProspecto;
 use App\Modules\CrmGestionClientes\CU33_PuntajeProspectos\CalculadorDePuntaje;
 use App\Modules\CrmGestionClientes\CU33_PuntajeProspectos\PuntajeDeProspecto;
+use App\Modules\CrmGestionClientes\CU34_PropiedadesRecomendadas\RecomendadorDePropiedades;
 use App\Services\BitacoraService;
 use App\Support\ParametrosConsulta;
 use Illuminate\Http\RedirectResponse;
@@ -78,6 +79,7 @@ class ProspectoController extends Controller
         return view('crmgestionclientes::CU13_GestionarProspectos.detalle', [
             'cliente' => $cliente->load(['agente', 'intereses.propiedad', 'inquilino']),
             'puntaje' => PuntajeDeProspecto::desde(PuntajeDeProspecto::cargar($cliente)), // CU33
+            'recomendadas' => RecomendadorDePropiedades::para($cliente), // CU34
             'ultimoContacto' => $cliente->seguimientos()->orderByDesc('fechacontacto')->orderByDesc('idseguimiento')->first(),
             'proximoContacto' => $cliente->seguimientos()->whereDate('proximocontacto', '>=', today())->min('proximocontacto'),
             'estados' => Cliente::ESTADOS,
