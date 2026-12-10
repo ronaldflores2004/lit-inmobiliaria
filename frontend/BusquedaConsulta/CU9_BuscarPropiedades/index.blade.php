@@ -20,25 +20,58 @@
     <div class="alert alert-warning">{{ session('aviso_ia') }}</div>
 @endif
 
-{{-- CU32: búsqueda inteligente (opcional). Solo aparece si el servicio de IA está configurado. --}}
-@if ($iaDisponible)
-    @include('busquedaconsulta::CU32_BusquedaInteligente.caja')
-@endif
+{{-- Formulario CU9 (palabra clave) + CU10 (filtros). Se reutiliza con y sin pestañas. --}}
+@php
+    // Con IA disponible se abre la pestaña inteligente, salvo que ya haya una búsqueda o filtros manuales o el error venga del otro formulario.
+    $abrirInteligente = $iaDisponible && (session('busqueda_ia') || $errors->has('frase') || (! $filtros->hay() && $busqueda === '' && ! $errors->any()));
+@endphp
 
-{{-- CU9: búsqueda por palabra clave (el código LIT-0007 también funciona, aunque no se muestra aquí) · CU10: filtros avanzados --}}
-<form method="GET" action="{{ route('catalogo.index') }}" class="card card-body shadow-sm mb-4" novalidate>
-    <div class="row g-2 mb-3">
-        <div class="col-md-9">
-            <input type="text" name="q" value="{{ $busqueda }}" class="form-control @error('q') is-invalid @enderror"
-                   placeholder="Busca por título, zona, sector o dirección">
+@if ($iaDisponible)
+    <div class="card shadow-sm mb-4" id="buscadores">
+        <div class="card-header bg-white border-bottom-0 pb-0">
+            <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button type="button" class="nav-link @if ($abrirInteligente) active @endif" data-pestana="panel-inteligente"
+                            role="tab" aria-selected="{{ $abrirInteligente ? 'true' : 'false' }}">✨ Búsqueda inteligente <span class="cu-etiqueta">(CU32)</span></button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button type="button" class="nav-link @if (! $abrirInteligente) active @endif" data-pestana="panel-clave"
+                            role="tab" aria-selected="{{ $abrirInteligente ? 'false' : 'true' }}">Palabras clave y filtros</button>
+                </li>
+            </ul>
         </div>
-        <div class="col-md-3">
-            <button type="submit" class="btn btn-primary w-100">Buscar</button>
+        <div class="card-body">
+            <div id="panel-inteligente" class="@if (! $abrirInteligente) d-none @endif" role="tabpanel">
+                @include('busquedaconsulta::CU32_BusquedaInteligente.caja')
+            </div>
+            <div id="panel-clave" class="@if ($abrirInteligente) d-none @endif" role="tabpanel">
+                @include('busquedaconsulta::CU9_BuscarPropiedades.formulario')
+            </div>
         </div>
     </div>
 
-    @include('busquedaconsulta::CU10_FiltrarPropiedades.filtros')
-</form>
+    @push('scripts')
+    <script>
+    (function () {
+        var botones = document.querySelectorAll('#buscadores [data-pestana]');
+        botones.forEach(function (boton) {
+            boton.addEventListener('click', function () {
+                botones.forEach(function (b) {
+                    var activo = b === boton;
+                    b.classList.toggle('active', activo);
+                    b.setAttribute('aria-selected', activo ? 'true' : 'false');
+                    document.getElementById(b.dataset.pestana).classList.toggle('d-none', !activo);
+                });
+            });
+        });
+    })();
+    </script>
+    @endpush
+@else
+    <div class="card card-body shadow-sm mb-4">
+        @include('busquedaconsulta::CU9_BuscarPropiedades.formulario')
+    </div>
+@endif
 
 @if ($filtros->hay() || $busqueda !== '')
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
